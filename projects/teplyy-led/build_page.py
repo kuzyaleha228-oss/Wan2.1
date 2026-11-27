@@ -22,7 +22,8 @@ RAW = ("https://raw.githubusercontent.com/kuzyaleha228-oss/Wan2.1/"
 
 # файлы, которые копируются в docs/ рядом со страницей
 ASSETS = ["teplyy_led_mobile.mp4", "teaser_16s.mp4", "cover.png",
-          "card_4x5.png", "card_1x1.png", os.path.join("audio", "demo_beat.mp3")]
+          "card_4x5.png", "card_1x1.png", "teplyy-led-code.zip",
+          os.path.join("audio", "demo_beat.mp3")]
 
 
 def esc(s):
@@ -30,12 +31,49 @@ def esc(s):
 
 
 def main():
-    tl = json.load(open(os.path.join(HERE, "timeline.json"), encoding="utf-8"))
+    import timeline as tl_mod
+    tpath = os.path.join(HERE, "timeline.json")
+    if not os.path.exists(tpath):
+        with open(tpath, "w", encoding="utf-8") as f:   # считаем сразу
+            json.dump(tl_mod.build(), f, ensure_ascii=False, indent=2)
+        print("  timeline.json собран заново")
+    tl = json.load(open(tpath, encoding="utf-8"))
     lyrics = content.suno_lyrics()
     os.makedirs(OUT_DIR, exist_ok=True)
 
     total = tl["total"]
     mins, secs = divmod(int(round(total)), 60)
+
+    has = lambda rel: os.path.exists(os.path.join(HERE, rel))
+    need = ('<div class="hint">Файла пока нет — собери его командой '
+            '<code>{}</code></div>')
+
+    mobile_block = (f'''
+  <video controls playsinline preload="metadata" poster="cover.png">
+    <source src="teplyy_led_mobile.mp4" type="video/mp4">
+  </video>
+  <div class="meta"><span><b>{mins}:{secs:02d}</b> · 720×1280 · 9:16</span><span>18 МБ</span></div>
+  <a class="btn amber" href="teplyy_led_mobile.mp4" download>Скачать клип (18 МБ)</a>
+  <a class="btn" href="{RAW}/teplyy_led_lyric.mp4" rel="noopener">Полное качество 1080×1920 (81 МБ)</a>'''
+                   if has("teplyy_led_mobile.mp4") else
+                   need.format("python3 render.py --scale 1.0"))
+
+    teaser_block = (f'''
+  <video controls playsinline preload="metadata" poster="cover.png">
+    <source src="teaser_16s.mp4" type="video/mp4">
+  </video>
+  <div class="meta"><span><b>0:16</b> · припев + бридж</span><span>1.6 МБ</span></div>
+  <a class="btn amber" href="teaser_16s.mp4" download>Скачать тизер</a>
+  <a class="btn" href="demo_beat.mp3" download>Скачать минус (mp3)</a>'''
+                   if has("teaser_16s.mp4") else
+                   need.format("python3 render.py --from 46 --to 62"))
+
+    cards_block = ('''
+  <div class="hint">Обложка под пост и квадрат — с уже готовым титулом.</div>
+  <a class="btn" href="card_4x5.png" download>Карточка 1080×1350</a>
+  <a class="btn" href="card_1x1.png" download>Квадрат 1080×1080</a>'''
+                  if has("card_4x5.png") else
+                  need.format("python3 render.py --stills 1.6"))
 
     sections = "\n".join(
         f'<div class="row"><span>{esc(s["label"])}</span>'
@@ -117,13 +155,7 @@ def main():
 </div>
 
 <h2>Тизер для Reels</h2>
-<div class="card">
-  <video controls playsinline preload="metadata" poster="cover.png">
-    <source src="teaser_16s.mp4" type="video/mp4">
-  </video>
-  <div class="meta"><span><b>0:16</b> · припев + бридж</span><span>1.6 МБ</span></div>
-  <a class="btn amber" href="teaser_16s.mp4" download>Скачать тизер</a>
-  <a class="btn" href="demo_beat.mp3" download>Скачать минус (mp3)</a>
+<div class="card">{teaser_block}
 </div>
 
 <h2>1 · Промпт для Suno</h2>
@@ -167,10 +199,20 @@ def main():
 </div>
 
 <h2>Карточки к посту</h2>
+<div class="card">{cards_block}
+</div>
+
+<h2>Код для Python (Termux)</h2>
 <div class="card">
-  <div class="hint">Обложка под пост и квадрат — с уже готовым титулом.</div>
-  <a class="btn" href="card_4x5.png" download>Карточка 1080×1350</a>
-  <a class="btn" href="card_1x1.png" download>Квадрат 1080×1080</a>
+  <div class="hint">Скрипты, кадры и шрифты одним архивом — 3.9 МБ.
+    Распаковать в папку, затем <code>pip install numpy pillow scipy</code>.</div>
+  <a class="btn amber" href="teplyy-led-code.zip" download>Скачать архив с кодом</a>
+  <div class="hint" style="margin-top:10px">
+    <b>Termux:</b> <code>pkg install python ffmpeg</code> →
+    <code>pip install numpy pillow scipy</code> → распаковать архив в
+    <code>~/teplyy-led</code> → <code>python3 timeline.py &amp;&amp;
+    python3 audio_render.py &amp;&amp; python3 render.py</code>
+  </div>
 </div>
 
 <h2>Структура трека</h2>

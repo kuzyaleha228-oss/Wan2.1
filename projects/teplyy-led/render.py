@@ -17,6 +17,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -105,7 +106,14 @@ def prepare_backgrounds(sections):
         name = sec["image"]
         if name in cache:
             continue
-        path = os.path.join(HERE, "art", name + ".png")
+        path = None
+        for ext in (".png", ".jpg", ".jpeg"):
+            cand = os.path.join(HERE, "art", name + ext)
+            if os.path.exists(cand):
+                path = cand
+                break
+        if path is None:
+            raise SystemExit(f"нет картинки для кадра {name} в art/")
         im = Image.open(path).convert("RGB")
         # cover-кроп под 9:16 с запасом BG_SCALE
         tw, th = int(W * BG_SCALE), int(H * BG_SCALE)
@@ -521,6 +529,39 @@ def write_srt(tl, path):
                 n += 1
 
 
+def find_ffmpeg():
+    """ffmpeg: сначала системный (Termux/Android: pkg install ffmpeg),
+    потом бандл из imageio-ffmpeg (Linux/macOS/Windows на десктопе)."""
+    import shutil
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        from imageio_ffmpeg import get_ffmpeg_exe
+        return get_ffmpeg_exe()
+    except Exception:
+        raise SystemExit(
+            "Не найден ffmpeg.\n"
+            "Android/Termux:  pkg install ffmpeg\n"
+            "десктоп:         pip install imageio-ffmpeg")
+
+
+def load_audio_duration(path):
+    """Длительность без ffprobe: wave для wav, иначе считаем по ffmpeg."""
+    import wave
+    if path.lower().endswith(".wav"):
+        with wave.open(path) as w:
+            return w.getnframes() / w.getframerate()
+    ff = find_ffmpeg()
+    out = subprocess.run([ff, "-hide_banner", "-i", path], capture_output=True,
+                         text=True).stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", out)
+    if not m:
+        return None
+    h, mi, sec = m.groups()
+    return int(h) * 3600 + int(mi) * 60 + float(sec)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="t0", type=float, default=0.0)
@@ -535,9 +576,7 @@ def main():
     tl = json.load(open(os.path.join(HERE, "timeline.json"), encoding="utf-8"))
     env = json.load(open(os.path.join(HERE, "audio", "envelope.json")))
     audio = args.audio or os.path.join(HERE, "audio", "demo_beat.wav")
-    import wave
-    with wave.open(audio) as w:
-        audio_dur = w.getnframes() / w.getframerate()
+    audio_dur = load_audio_duration(audio) or tl["total"]
 
     t1 = args.t1 if args.t1 is not None else min(tl["total"], audio_dur)
     print("подготовка фонов…")
@@ -556,8 +595,7 @@ def main():
             print("кадр:", p)
         return
 
-    from imageio_ffmpeg import get_ffmpeg_exe
-    ff = get_ffmpeg_exe()
+    ff = find_ffmpeg()
     n = int(round((t1 - args.t0) * FPS))
     cmd = [ff, "-hide_banner", "-loglevel", "error", "-y",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
