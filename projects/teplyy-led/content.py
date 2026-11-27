@@ -109,3 +109,29 @@ CHORDS = [
 ]
 
 BPM = 140
+
+
+# ---------------------------------------------------------------- для Suno
+SUNO_STYLE = ("melodic trap, rap love song, autotune vocals, heavy 808 bass, "
+              "rolling hi-hats, dark piano melody, romantic and emotional, "
+              "male vocals, 140 BPM")
+SUNO_EXCLUDE = "rock, pop rock, acoustic, female vocals, EDM, lo-fi, country"
+SUNO_TITLE = "Тёплый лёд"
+
+# метатэги, с которыми текст вставляется в поле Lyrics
+SUNO_TAGS = {
+    "intro": "[Intro] [Whispered] [Ad-libs]",
+    "verse": "[Verse] [Rap] [Male Vocals]",
+    "pre": "[Pre-Chorus] [Melodic] [Build-up]",
+    "chorus": "[Chorus] [Autotune] [Melodic] [Catchy]",
+    "bridge": "[Bridge] [Soft] [Emotional] [Spoken]",
+    "outro": "[Outro] [Whispered] [Fade Out]",
+}
+
+
+def suno_lyrics():
+    """Готовый текст для вставки в Suno — с метатэгами."""
+    out = []
+    for stype, idx, _image, _gap, lines in SECTIONS:
+        out.append(SUNO_TAGS[stype] + "\n" + "\n".join(lines))
+    return "\n\n".join(out)
